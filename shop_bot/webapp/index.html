@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Northwind Coffee</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    /* Telegram injects --tg-theme-* variables; the fallbacks are used in a normal browser. */
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --bg2: var(--tg-theme-secondary-bg-color, #f2f2f5);
+    --text: var(--tg-theme-text-color, #16161a);
+    --hint: var(--tg-theme-hint-color, #8a8a93);
+    --accent: var(--tg-theme-button-color, #b5651d);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --link: var(--tg-theme-link-color, #b5651d);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-tg]) {
+      --bg: #18181b; --bg2: #232327; --text: #f4f4f5; --hint: #9a9aa3;
+      --accent: #d98a45; --accent-text: #18181b; --link: #e9a265;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 16px 16px 96px; }
+  header h1 { margin: 0; font-size: 22px; }
+  header p { margin: 2px 0 14px; color: var(--hint); }
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; scrollbar-width: none; }
+  .chip {
+    border: 0; border-radius: 999px; padding: 7px 14px; background: var(--bg2); color: var(--text);
+    font: inherit; white-space: nowrap; cursor: pointer;
+  }
+  .chip.on { background: var(--accent); color: var(--accent-text); }
+  .item { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--bg2); }
+  .pic { flex: none; width: 56px; height: 56px; border-radius: 14px; background: var(--bg2); display: grid; place-items: center; font-size: 28px; }
+  .info { flex: 1; min-width: 0; }
+  .name { font-weight: 600; }
+  .desc { color: var(--hint); font-size: 13px; }
+  .price { font-weight: 600; margin-top: 2px; }
+  .add, .qty button {
+    border: 0; background: var(--accent); color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .add { border-radius: 10px; padding: 8px 14px; }
+  .qty { display: flex; align-items: center; gap: 10px; }
+  .qty button { width: 32px; height: 32px; border-radius: 10px; font-size: 18px; line-height: 1; }
+  .qty span { min-width: 16px; text-align: center; font-weight: 600; }
+  .row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; }
+  .total { font-weight: 700; font-size: 17px; border-top: 1px solid var(--bg2); margin-top: 6px; padding-top: 12px; }
+  textarea {
+    width: 100%; min-height: 80px; margin-top: 14px; padding: 10px 12px; border-radius: 12px; border: 0;
+    background: var(--bg2); color: var(--text); font: inherit; resize: vertical;
+  }
+  .note { color: var(--hint); font-size: 13px; margin-top: 8px; }
+  .link { background: none; border: 0; color: var(--link); font: inherit; padding: 0; margin-bottom: 12px; cursor: pointer; }
+  /* Shown only outside Telegram, where there is no native MainButton. */
+  .fallback {
+    position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    background: var(--bg); border-top: 1px solid var(--bg2); display: none;
+  }
+  .fallback button {
+    width: 100%; max-width: 528px; display: block; margin: 0 auto; border: 0; border-radius: 12px; padding: 14px;
+    background: var(--accent); color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .empty { color: var(--hint); padding: 24px 0; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>☕ Northwind Coffee</h1>
+    <p>Freshly roasted beans, delivered.</p>
+  </header>
+  <section id="catalog">
+    <div class="chips" id="chips"></div>
+    <div id="list"></div>
+  </section>
+  <section id="checkout" hidden>
+    <button class="link" id="back">← Back to shop</button>
+    <h2 style="margin:0 0 8px">Your order</h2>
+    <div id="lines"></div>
+    <textarea id="comment" maxlength="300" placeholder="Delivery address or a note for us (optional)"></textarea>
+    <p class="note">You'll confirm and pay in the chat after placing the order.</p>
+  </section>
+</div>
+<div class="fallback" id="fallback"><button id="fallbackBtn"></button></div>
+
+<script>
+const tg = window.Telegram && window.Telegram.WebApp;
+const inTelegram = !!(tg && tg.initData);
+if (inTelegram) {
+  document.documentElement.setAttribute("data-tg", "");
+  tg.ready();
+  tg.expand();
+}
+
+let products = [];
+let category = "All";
+let view = "catalog";
+const cart = {}; // id -> qty
+
+const $ = (id) => document.getElementById(id);
+const money = (n) => "$" + n.toFixed(2).replace(/\.00$/, "");
+const byId = (id) => products.find((p) => p.id === id);
+const cartCount = () => Object.values(cart).reduce((a, b) => a + b, 0);
+const cartTotal = () => Object.entries(cart).reduce((s, [id, q]) => s + byId(id).price * q, 0);
+// Display only - the bot recalculates everything from its own catalog. Keep in sync with shop_bot/bot.py.
+const shippingCost = () => (cartTotal() >= 40 ? 0 : 5);
+
+function haptic() {
+  if (inTelegram && tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+}
+
+function setQty(id, qty) {
+  if (qty <= 0) delete cart[id]; else cart[id] = Math.min(qty, 20);
+  haptic();
+  render();
+}
+
+function el(tag, attrs = {}, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "onclick") node.addEventListener("click", v); else node.setAttribute(k, v);
+  }
+  for (const kid of kids) node.append(kid);
+  return node;
+}
+
+function renderCatalog() {
+  const cats = ["All", ...new Set(products.map((p) => p.category))];
+  $("chips").replaceChildren(...cats.map((c) =>
+    el("button", { class: "chip" + (c === category ? " on" : ""), onclick: () => { category = c; render(); } }, c)));
+
+  const shown = products.filter((p) => category === "All" || p.category === category);
+  $("list").replaceChildren(...shown.map((p) => {
+    const q = cart[p.id] || 0;
+    const control = q
+      ? el("div", { class: "qty" },
+          el("button", { "aria-label": "Remove one", onclick: () => setQty(p.id, q - 1) }, "−"),
+          el("span", {}, String(q)),
+          el("button", { "aria-label": "Add one", onclick: () => setQty(p.id, q + 1) }, "+"))
+      : el("button", { class: "add", onclick: () => setQty(p.id, 1) }, "Add");
+    return el("div", { class: "item" },
+      el("div", { class: "pic" }, p.emoji),
+      el("div", { class: "info" },
+        el("div", { class: "name" }, p.name),
+        el("div", { class: "desc" }, p.desc),
+        el("div", { class: "price" }, money(p.price))),
+      control);
+  }));
+}
+
+function renderCheckout() {
+  const ids = Object.keys(cart);
+  if (!ids.length) { view = "catalog"; return render(); }
+  const shipping = shippingCost();
+  $("lines").replaceChildren(
+    ...ids.map((id) => el("div", { class: "row" },
+      el("span", {}, `${byId(id).emoji} ${byId(id).name} × ${cart[id]}`),
+      el("span", {}, money(byId(id).price * cart[id])))),
+    el("div", { class: "row" }, el("span", {}, "Shipping"), el("span", {}, shipping ? money(shipping) : "free")),
+    el("div", { class: "row total" }, el("span", {}, "Total"), el("span", {}, money(cartTotal() + shipping))));
+}
+
+function mainAction() {
+  if (view === "catalog") { view = "checkout"; render(); window.scrollTo(0, 0); return; }
+  const order = { items: Object.entries(cart).map(([id, qty]) => ({ id, qty })), comment: $("comment").value.trim() };
+  if (inTelegram) {
+    tg.sendData(JSON.stringify(order)); // closes the Mini App; the bot receives the order
+  } else {
+    alert("Preview mode: inside Telegram this order is sent to the bot:\n\n" + JSON.stringify(order, null, 2));
+  }
+}
+
+function updateButton() {
+  const count = cartCount();
+  const label = view === "catalog" ? `View order · ${money(cartTotal())}` : `Place order · ${money(cartTotal() + shippingCost())}`;
+  if (inTelegram) {
+    if (count) { tg.MainButton.setText(label); tg.MainButton.show(); } else tg.MainButton.hide();
+    if (view === "checkout") tg.BackButton.show(); else tg.BackButton.hide();
+  } else {
+    $("fallback").style.display = count ? "block" : "none";
+    $("fallbackBtn").textContent = label;
+  }
+}
+
+function render() {
+  $("catalog").hidden = view !== "catalog";
+  $("checkout").hidden = view !== "checkout";
+  if (view === "catalog") renderCatalog(); else renderCheckout();
+  updateButton();
+}
+
+function goBack() { view = "catalog"; render(); }
+
+$("back").addEventListener("click", goBack);
+$("fallbackBtn").addEventListener("click", mainAction);
+if (inTelegram) {
+  tg.MainButton.onClick(mainAction);
+  tg.BackButton.onClick(goBack);
+}
+
+fetch("products.json")
+  .then((r) => r.json())
+  .then((data) => { products = data; render(); })
+  .catch(() => { $("list").replaceChildren(el("p", { class: "empty" }, "Couldn't load the menu. Please reopen the shop.")); });
+</script>
+</body>
+</html>
