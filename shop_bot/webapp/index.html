@@ -91,7 +91,8 @@
 
 <script>
 const tg = window.Telegram && window.Telegram.WebApp;
-const inTelegram = !!(tg && tg.initData);
+// initData is empty when the app is opened from a keyboard button, so detect Telegram by platform instead.
+const inTelegram = !!(tg && tg.platform && tg.platform !== "unknown");
 if (inTelegram) {
   document.documentElement.setAttribute("data-tg", "");
   tg.ready();
