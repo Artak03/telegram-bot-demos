@@ -65,7 +65,7 @@
   }
   .note { color: var(--hint); font-size: 13px; margin-top: 8px; }
   .link { background: none; border: 0; color: var(--link); font: inherit; padding: 0; margin-bottom: 12px; cursor: pointer; }
-  /* Shown only outside Telegram, where there is no native MainButton. */
+  /* The page's own bottom action button (used instead of Telegram's MainButton). */
   .fallback {
     position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
     background: var(--bg); border-top: 1px solid var(--bg2); display: none;
@@ -204,14 +204,12 @@ function updateButton() {
   // In-page total: always correct, whatever the Telegram client does with its own button.
   $("summary").hidden = !count || view !== "catalog";
   $("summary").textContent = `🛒 ${count} item${count === 1 ? "" : "s"} · ${money(cartTotal())}`;
+  // The page draws its own bottom button everywhere. Telegram's native MainButton is not used:
+  // the Android app redraws its text one update late, so the price on it lagged a tap behind.
+  $("fallback").style.display = count ? "block" : "none";
+  $("fallbackBtn").textContent = label;
   if (inTelegram) {
-    // Send text and visibility in ONE update. Calling setText() and show() separately made some
-    // Telegram clients draw the previous text, so the total lagged one tap behind.
-    tg.MainButton.setParams({ text: label, is_visible: count > 0, is_active: true });
     if (view === "checkout") tg.BackButton.show(); else tg.BackButton.hide();
-  } else {
-    $("fallback").style.display = count ? "block" : "none";
-    $("fallbackBtn").textContent = label;
   }
 }
 
@@ -235,7 +233,7 @@ $("list").addEventListener("click", (e) => {
 });
 $("fallbackBtn").addEventListener("click", mainAction);
 if (inTelegram) {
-  tg.MainButton.onClick(mainAction);
+  tg.MainButton.hide();
   tg.BackButton.onClick(goBack);
 }
 
