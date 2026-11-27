@@ -1,0 +1,12 @@
+[
+  {"id": "ethiopia", "category": "Coffee", "emoji": "☕", "name": "Ethiopia Yirgacheffe", "desc": "250 g · floral, citrus, light roast", "price": 14.0},
+  {"id": "colombia", "category": "Coffee", "emoji": "☕", "name": "Colombia Supremo", "desc": "250 g · chocolate, caramel, medium roast", "price": 12.0},
+  {"id": "brazil", "category": "Coffee", "emoji": "☕", "name": "Brazil Santos", "desc": "250 g · nutty, low acidity, medium-dark", "price": 11.0},
+  {"id": "espresso", "category": "Coffee", "emoji": "☕", "name": "House Espresso Blend", "desc": "1 kg · bold, crema-rich, dark roast", "price": 38.0},
+  {"id": "decaf", "category": "Coffee", "emoji": "🌙", "name": "Swiss Water Decaf", "desc": "250 g · smooth, cocoa, medium roast", "price": 13.0},
+  {"id": "v60", "category": "Gear", "emoji": "🫖", "name": "Pour-over Dripper", "desc": "Ceramic, size 02", "price": 22.0},
+  {"id": "grinder", "category": "Gear", "emoji": "⚙️", "name": "Hand Grinder", "desc": "Steel burrs, 30 grind settings", "price": 59.0},
+  {"id": "filters", "category": "Gear", "emoji": "📄", "name": "Paper Filters", "desc": "100 pcs, size 02", "price": 6.0},
+  {"id": "mug", "category": "Merch", "emoji": "🍵", "name": "Northwind Mug", "desc": "350 ml, stoneware", "price": 15.0},
+  {"id": "tote", "category": "Merch", "emoji": "👜", "name": "Canvas Tote Bag", "desc": "Organic cotton", "price": 12.0}
+]
