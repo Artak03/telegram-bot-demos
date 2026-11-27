@@ -42,9 +42,13 @@
   .name { font-weight: 600; }
   .desc { color: var(--hint); font-size: 13px; }
   .price { font-weight: 600; margin-top: 2px; }
+  [hidden] { display: none !important; }
+  button { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
   .add, .qty button {
     border: 0; background: var(--accent); color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer;
   }
+  /* Fixed-width slot so the buttons never move under the finger when Add turns into − / + */
+  .ctl { flex: none; width: 100px; display: flex; justify-content: flex-end; }
   .add { border-radius: 10px; padding: 8px 14px; }
   .qty { display: flex; align-items: center; gap: 10px; }
   .qty button { width: 32px; height: 32px; border-radius: 10px; font-size: 18px; line-height: 1; }
@@ -116,10 +120,22 @@ function haptic() {
   if (inTelegram && tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
 }
 
+// Updates only the tapped product and the main button - the list is never rebuilt on a tap,
+// so the button under the finger is never replaced mid-tap.
 function setQty(id, qty) {
   if (qty <= 0) delete cart[id]; else cart[id] = Math.min(qty, 20);
   haptic();
-  render();
+  syncItem(id);
+  updateButton();
+}
+
+function syncItem(id) {
+  const slot = document.querySelector(`.ctl[data-id="${id}"]`);
+  if (!slot) return;
+  const q = cart[id] || 0;
+  slot.querySelector(".add").hidden = q > 0;
+  slot.querySelector(".qty").hidden = q === 0;
+  slot.querySelector(".qty span").textContent = String(q);
 }
 
 function el(tag, attrs = {}, ...kids) {
@@ -138,13 +154,12 @@ function renderCatalog() {
 
   const shown = products.filter((p) => category === "All" || p.category === category);
   $("list").replaceChildren(...shown.map((p) => {
-    const q = cart[p.id] || 0;
-    const control = q
-      ? el("div", { class: "qty" },
-          el("button", { "aria-label": "Remove one", onclick: () => setQty(p.id, q - 1) }, "−"),
-          el("span", {}, String(q)),
-          el("button", { "aria-label": "Add one", onclick: () => setQty(p.id, q + 1) }, "+"))
-      : el("button", { class: "add", onclick: () => setQty(p.id, 1) }, "Add");
+    const control = el("div", { class: "ctl", "data-id": p.id },
+      el("button", { class: "add", "data-act": "add" }, "Add"),
+      el("div", { class: "qty" },
+        el("button", { "data-act": "dec", "aria-label": "Remove one " + p.name }, "−"),
+        el("span", {}, "0"),
+        el("button", { "data-act": "inc", "aria-label": "Add one " + p.name }, "+")));
     return el("div", { class: "item" },
       el("div", { class: "pic" }, p.emoji),
       el("div", { class: "info" },
@@ -153,6 +168,7 @@ function renderCatalog() {
         el("div", { class: "price" }, money(p.price))),
       control);
   }));
+  shown.forEach((p) => syncItem(p.id));
 }
 
 function renderCheckout() {
@@ -199,6 +215,14 @@ function render() {
 function goBack() { view = "catalog"; render(); }
 
 $("back").addEventListener("click", goBack);
+// One listener for all product buttons; reads the current quantity at tap time.
+$("list").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-act]");
+  if (!btn) return;
+  const id = btn.closest(".ctl").dataset.id;
+  const step = { add: 1, inc: 1, dec: -1 }[btn.dataset.act];
+  setQty(id, (cart[id] || 0) + step);
+});
 $("fallbackBtn").addEventListener("click", mainAction);
 if (inTelegram) {
   tg.MainButton.onClick(mainAction);
